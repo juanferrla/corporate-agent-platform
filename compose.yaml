@@ -52,11 +52,51 @@ services:
     depends_on:
       - litellm
 
+  langflow-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: langflow
+      POSTGRES_USER: langflow
+      POSTGRES_PASSWORD: ${LANGFLOW_DB_PASSWORD:?Set LANGFLOW_DB_PASSWORD in .env}
+    volumes:
+      - langflow-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langflow -d langflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  langflow:
+    image: ${LANGFLOW_IMAGE:-langflowai/langflow:latest}
+    restart: unless-stopped
+    command:
+      - /bin/sh
+      - -c
+      - |
+        export LANGFLOW_DATABASE_URL="$(python -c 'import os; from urllib.parse import quote; print("postgresql://langflow:" + quote(os.environ["POSTGRES_PASSWORD"], safe="") + "@langflow-db:5432/langflow")')"
+        exec langflow run --host 0.0.0.0 --port 7860
+    environment:
+      POSTGRES_PASSWORD: ${LANGFLOW_DB_PASSWORD:?Set LANGFLOW_DB_PASSWORD in .env}
+      LANGFLOW_CONFIG_DIR: /app/langflow
+      LANGFLOW_AUTO_LOGIN: "false"
+      LANGFLOW_SUPERUSER: ${LANGFLOW_SUPERUSER:-langflow}
+      LANGFLOW_SUPERUSER_PASSWORD: ${LANGFLOW_SUPERUSER_PASSWORD:?Set LANGFLOW_SUPERUSER_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:7860:7860"
+    volumes:
+      - langflow-data:/app/langflow
+    depends_on:
+      langflow-db:
+        condition: service_healthy
+      litellm:
+        condition: service_started
+
 networks:
   default:
     name: corporate-agent-platform
 
 volumes:
   litellm-postgres-data:
-
-
+  langflow-postgres-data:
+  langflow-data:
