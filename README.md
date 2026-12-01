@@ -43,6 +43,7 @@ docker compose -f compose.yaml -f infra/langfuse/docker-compose.yml up -d --forc
 - LangGraph API: `http://localhost:2024/docs`
 - LiteLLM: `http://localhost:4000`
 - Langfuse: `http://localhost:3000`
+- Langflow: `http://localhost:7860`
 
 LangGraph sirve el grafo con el identificador `data_platform_agent`. El endpoint `POST /threads` crea un hilo; `POST /threads/{thread_id}/runs/wait` ejecuta el grafo y espera la respuesta. Ejemplo con `curl`:
 
@@ -55,6 +56,30 @@ curl -s "http://localhost:2024/threads/${THREAD_ID}/runs/wait" \
   -H 'Content-Type: application/json' \
   -d '{"assistant_id":"data_platform_agent","input":{"messages":[{"role":"user","content":"Resume qué hace un agente de datos."}]}}'
 ```
+
+## Langflow: diseño visual de agentes
+
+Añade a tu `.env` existente dos secretos fuertes y distintos:
+
+```dotenv
+LANGFLOW_DB_PASSWORD=<password-aleatorio>
+LANGFLOW_SUPERUSER_PASSWORD=<password-aleatorio>
+LANGFLOW_SUPERUSER=langflow
+# LANGFLOW_IMAGE=langflowai/langflow:<version-validada>
+```
+
+Valida la composición y levanta los servicios adicionales:
+
+```bash
+docker compose -f compose.yaml -f infra/langfuse/docker-compose.yml config --quiet
+docker compose -f compose.yaml -f infra/langfuse/docker-compose.yml up -d langflow
+```
+
+Abre `http://localhost:7860` e inicia sesión con el superusuario configurado. Si Docker está en un servidor remoto, usa un túnel SSH (puerto local 7860). Langflow dispone de PostgreSQL y volúmenes propios.
+
+Para usar el gateway corporativo, configura un componente compatible con OpenAI con Base URL `http://litellm:4000/v1`, modelo `corporate-default` (o el alias de LiteLLM configurado) y una clave virtual de LiteLLM autorizada. No uses `localhost` como dirección del gateway desde Langflow. La integración con LangGraph y el tracing de los flujos en Langfuse requieren configuración adicional.
+
+La imagen es configurable; fija una versión validada antes de desplegar en producción. La configuración requiere los dos nuevos secretos incluso al validar el Compose completo.
 
 ## Detener
 
